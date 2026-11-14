@@ -15,10 +15,15 @@ async function explain(res, fallback) {
   } catch {
     /* non-JSON error body — fall through to the generic message */
   }
-  if (detail) return new Error(detail);
-  if (res.status === 429) return new Error("Too many requests. Wait a moment and try again.");
-  if (res.status >= 500) return new Error("The server hit an error handling that image.");
-  return new Error(`${fallback} (${res.status})`);
+  let message = `${fallback} (${res.status})`;
+  if (detail) message = detail;
+  else if (res.status === 429) message = "Too many requests. Wait a moment and try again.";
+  else if (res.status >= 500) message = "The server hit an error handling that image.";
+  // The status rides along so a batch can tell a refusal (422: this photo can't
+  // be assessed, carry on) from a rate limit (429: stop sending).
+  const err = new Error(message);
+  err.status = res.status;
+  return err;
 }
 
 // A failed fetch (backend down, wrong port) rejects with a bare TypeError whose

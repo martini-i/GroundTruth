@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 
-export default function ImageUpload({ onFileSelected, previewUrl }) {
+export default function ImageUpload({ onFilesSelected, previewUrl }) {
   const inputRef = useRef(null);
   const [dragOver, setDragOver] = useState(false);
 
   function handleFiles(files) {
     if (files && files.length > 0) {
-      onFileSelected(files[0]);
+      onFilesSelected([...files]);
     }
   }
 
@@ -41,8 +41,13 @@ export default function ImageUpload({ onFileSelected, previewUrl }) {
         ref={inputRef}
         type="file"
         accept="image/*"
+        multiple
         style={{ display: "none" }}
-        onChange={(e) => handleFiles(e.target.files)}
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          // Without this, choosing the same photos again fires no change event.
+          e.target.value = "";
+        }}
       />
       {previewUrl ? (
         <img src={previewUrl} alt="Uploaded slope" className="upload-preview" />
@@ -53,7 +58,7 @@ export default function ImageUpload({ onFileSelected, previewUrl }) {
             <path d="M7 9l5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
             <path d="M12 4v13" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <p>Drop a ground-level slope photo, click to upload, or paste</p>
+          <p>Drop one or more ground-level slope photos, click to upload, or paste</p>
         </div>
       )}
     </div>

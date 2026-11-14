@@ -293,6 +293,110 @@ blockquote {
   cursor: not-allowed;
 }
 
+/* Several photos at once. Each row is a button: selecting it shows that photo
+   and its result in the panels above and beside, exactly as in the one-photo flow. */
+.batch {
+  margin-top: 1.1rem;
+}
+
+.batch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+.batch-export {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.batch-export:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.batch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.batch-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.4rem 0.6rem 0.4rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.batch-row:hover,
+.batch-row--active {
+  border-color: var(--accent);
+}
+
+.batch-row--active {
+  background: var(--accent-bg);
+}
+
+.batch-row img {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.batch-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.batch-status {
+  flex: 0 0 auto;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.batch-status--muted {
+  color: var(--text-muted);
+}
+
+.batch-status--stable {
+  color: var(--stable);
+}
+
+.batch-status--borderline {
+  color: var(--borderline);
+}
+
+.batch-status--unstable {
+  color: var(--unstable);
+}
+
 .crop-note {
   font-size: 0.78rem;
   color: var(--text-muted);

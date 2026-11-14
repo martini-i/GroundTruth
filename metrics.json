@@ -2,22 +2,22 @@
   "backbone": "clip-large",
   "clip_id": "openai/clip-vit-large-patch14",
   "tta": true,
-  "accuracy": 86.8,
+  "accuracy": 85.8,
   "spread": 1.5,
   "stable_recall": 84.8,
-  "unstable_recall": 88.2,
-  "auc": 95.2,
-  "brier": 0.094,
+  "unstable_recall": 86.5,
+  "auc": 93.6,
+  "brier": 0.105,
   "deployed": {
     "flag_threshold": 0.35,
     "high_threshold": 0.65,
-    "unstable_recall": 94.5,
-    "unstable_precision": 83.2,
-    "stable_recall": 73.0,
-    "borderline_rate": 17.6
+    "unstable_recall": 93.3,
+    "unstable_precision": 82.0,
+    "stable_recall": 68.9,
+    "borderline_rate": 20.0
   },
-  "n_images": 200,
-  "n_groups": 187,
+  "n_images": 208,
+  "n_groups": 195,
   "folds": 5,
   "seeds": [
     1,
@@ -31,5 +31,5 @@
     9,
     10
   ],
-  "measured": "2026-10-30"
+  "measured": "2026-11-14"
 }

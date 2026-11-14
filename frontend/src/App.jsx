@@ -24,6 +24,33 @@ const DEFAULT_LIMITS = {
 
 const pct = (x) => Math.round(x * 100);
 
+const BAND_LABELS = {
+  stable: "Stable",
+  borderline: "Borderline",
+  unstable: "Potentially unstable",
+};
+
+// Same three bands as AssessmentCard, from the thresholds the API returned with
+// the result rather than a local copy.
+function bandOf(result) {
+  const p = result?.scores?.unstable;
+  if (p == null) return null;
+  if (p >= (result.unstable_high_confidence ?? 0.65)) return "unstable";
+  if (p >= (result.unstable_threshold ?? 0.35)) return "borderline";
+  return "stable";
+}
+
+function batchStatus(item) {
+  if (item.status === "pending") return { tone: "muted", text: "Waiting" };
+  if (item.status === "working") return { tone: "muted", text: "Working…" };
+  if (item.status === "refused") return { tone: "muted", text: "Not assessable" };
+  if (item.status === "error") return { tone: "unstable", text: "Failed" };
+  const band = bandOf(item.result);
+  return { tone: band, text: `${BAND_LABELS[band]} · ${pct(item.result.scores.unstable)}%` };
+}
+
+const csvCell = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+
 const VIEWS = [
   ["analyze", "Analyze"],
   ["how", "How it works"],
@@ -44,6 +71,15 @@ export default function App() {
   const [warm, setWarm] = useState(null); // null unknown | false warming | true ready
   const [view, setView] = useState("analyze");
   const [limits, setLimits] = useState(DEFAULT_LIMITS);
+  // Several photos at once: [{ id, file, url, status, result, message }], where
+  // status is pending | working | done | refused | error. Empty in the ordinary
+  // one-photo flow, which is unchanged.
+  const [batch, setBatch] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  // The batch loop outlives the render it started in, so it reads the selected
+  // row through a ref to know whether a finished photo is the one on screen.
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
   // The paste listener is bound once and keeps the first render's
   // handleFileSelected, so the cap is read through a ref rather than from state.
   const limitsRef = useRef(limits);
@@ -125,30 +161,72 @@ export default function App() {
     };
   }, [previewUrl, croppedUrl]);
 
-  function handleFileSelected(selectedFile) {
-    // Validate before uploading. The backend rejects these too, but doing it here
-    // turns a round trip and a status code into an instant, specific message.
-    if (!selectedFile.type.startsWith("image/")) {
-      setError("That file isn't an image. Choose a JPEG or PNG photo.");
-      return;
+  // Validate before uploading. The backend rejects these too, but doing it here
+  // turns a round trip and a status code into an instant, specific message.
+  function validate(candidate) {
+    if (!candidate.type.startsWith("image/")) {
+      return "That file isn't an image. Choose a JPEG or PNG photo.";
     }
     const cap = limitsRef.current.max_upload_bytes;
-    if (selectedFile.size > cap) {
-      const mb = (selectedFile.size / 1024 / 1024).toFixed(1);
-      setError(
-        `That image is ${mb} MB. The limit is ${Math.round(cap / 1024 / 1024)} MB — try a smaller version.`
-      );
-      return;
+    if (candidate.size > cap) {
+      const mb = (candidate.size / 1024 / 1024).toFixed(1);
+      return `That image is ${mb} MB. The limit is ${Math.round(cap / 1024 / 1024)} MB — try a smaller version.`;
     }
+    return null;
+  }
 
+  function replaceBatch(next) {
+    setBatch((old) => {
+      old.forEach((item) => URL.revokeObjectURL(item.url));
+      return next;
+    });
+    setActiveId(next[0]?.id ?? null);
+  }
+
+  function show(selectedFile, shownResult = null, shownError = null) {
     setPreviewUrl((old) => {
       if (old) URL.revokeObjectURL(old);
       return URL.createObjectURL(selectedFile);
     });
     setFile(selectedFile);
-    setResult(null);
+    setResult(shownResult);
     releaseDerived();
-    setError(null);
+    setError(shownError);
+  }
+
+  function handleFileSelected(selectedFile) {
+    const problem = validate(selectedFile);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    replaceBatch([]);
+    show(selectedFile);
+  }
+
+  function handleFilesSelected(files) {
+    if (files.length === 1) {
+      handleFileSelected(files[0]);
+      return;
+    }
+    const items = files.map((f, i) => {
+      const problem = validate(f);
+      return {
+        id: `${Date.now()}-${i}`,
+        file: f,
+        url: URL.createObjectURL(f),
+        status: problem ? "error" : "pending",
+        result: null,
+        message: problem,
+      };
+    });
+    replaceBatch(items);
+    showItem(items[0]);
+  }
+
+  function showItem(item) {
+    setActiveId(item.id);
+    show(item.file, item.result, item.status === "done" ? null : item.message);
   }
 
   function handleClear() {
@@ -156,6 +234,7 @@ export default function App() {
       if (old) URL.revokeObjectURL(old);
       return null;
     });
+    replaceBatch([]);
     setFile(null);
     setResult(null);
     releaseDerived();
@@ -198,8 +277,75 @@ export default function App() {
     }
   }
 
+  // One photo at a time, in order. The backend holds a single model and rate
+  // limits per client, so firing them all at once would only queue behind each
+  // other and risk a 429 halfway through.
+  async function analyzeBatch() {
+    setLoading("analyze");
+    setError(null);
+    const update = (id, patch) => {
+      setBatch((items) => items.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+      if (activeIdRef.current === id && patch.status !== "working") {
+        setResult(patch.result ?? null);
+        setError(patch.message ?? null);
+      }
+    };
+    try {
+      for (const item of batch) {
+        if (item.status !== "pending") continue;
+        update(item.id, { status: "working" });
+        try {
+          update(item.id, { status: "done", result: await predictImage(item.file) });
+        } catch (err) {
+          if (err.status === 429) {
+            // Leave it pending so Analyze picks up from here once the limit lifts.
+            update(item.id, { status: "pending" });
+            setError(err.message);
+            break;
+          }
+          update(item.id, {
+            status: err.status === 422 ? "refused" : "error",
+            message: err.message,
+          });
+        }
+      }
+    } finally {
+      setLoading(null);
+    }
+  }
+
+  // The field-test record: one row per photo, including the ones the input gate
+  // refused, since the refusal rate is one of the numbers being measured.
+  function downloadBatchCsv() {
+    const rows = [["file", "status", "p_unstable", "band", "sky_cropped", "detail"]];
+    for (const item of batch) {
+      const r = item.result;
+      rows.push([
+        item.file.name,
+        item.status,
+        r ? r.scores.unstable.toFixed(4) : "",
+        r ? bandOf(r) : "",
+        r ? r.sky_cropped : "",
+        item.message ?? "",
+      ]);
+    }
+    const blob = new Blob([rows.map((row) => row.map(csvCell).join(",")).join("\r\n")], {
+      type: "text/csv",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "groundtruth-results.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleAnalyze() {
     if (!file) return;
+    if (batch.length > 0) {
+      await analyzeBatch();
+      return;
+    }
     setLoading("analyze");
     setError(null);
     try {
@@ -213,6 +359,8 @@ export default function App() {
 
 
   const { flag, high_confidence: high } = limits.thresholds;
+  const pending = batch.filter((item) => item.status === "pending").length;
+  const finished = batch.filter((item) => item.status !== "pending" && item.status !== "working");
 
   return (
     <div className="app" data-theme={theme}>
@@ -271,12 +419,22 @@ export default function App() {
 
           <main className="main-grid">
             <section className="upload-section">
-              <ImageUpload onFileSelected={handleFileSelected} previewUrl={previewUrl} />
+              <ImageUpload onFilesSelected={handleFilesSelected} previewUrl={previewUrl} />
 
               <div className="button-row">
-                <button onClick={handleAnalyze} disabled={!file || loading} className="btn-primary">
+                <button
+                  onClick={handleAnalyze}
+                  disabled={!file || loading || (batch.length > 0 && pending === 0)}
+                  className="btn-primary"
+                >
                   {loading === "analyze" && <Spinner />}
-                  {loading === "analyze" ? "Working…" : "Analyze"}
+                  {loading === "analyze"
+                    ? "Working…"
+                    : batch.length > 0
+                      ? pending > 0
+                        ? `Analyze all (${pending})`
+                        : "All done"
+                      : "Analyze"}
                 </button>
                 <button
                   onClick={handleShowCropped}
@@ -293,6 +451,43 @@ export default function App() {
                   </button>
                 )}
               </div>
+
+              {batch.length > 0 && (
+                <div className="batch">
+                  <div className="batch-head">
+                    <span>
+                      {finished.length} of {batch.length} done
+                    </span>
+                    <button
+                      className="batch-export"
+                      onClick={downloadBatchCsv}
+                      disabled={finished.length === 0}
+                    >
+                      Download CSV
+                    </button>
+                  </div>
+                  <ul className="batch-list">
+                    {batch.map((item) => {
+                      const status = batchStatus(item);
+                      return (
+                        <li key={item.id}>
+                          <button
+                            className={`batch-row${item.id === activeId ? " batch-row--active" : ""}`}
+                            aria-current={item.id === activeId ? "true" : undefined}
+                            onClick={() => showItem(item)}
+                          >
+                            <img src={item.url} alt="" />
+                            <span className="batch-name">{item.file.name}</span>
+                            <span className={`batch-status batch-status--${status.tone}`}>
+                              {status.text}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
 
               <div className="examples">
                 <span className="examples-label">Try an example</span>
