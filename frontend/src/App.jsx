@@ -1,15 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 import ImageUpload from "./components/ImageUpload";
-import ConfidenceBars from "./components/ConfidenceBars";
 import AssessmentCard from "./components/AssessmentCard";
+import ScoreScale from "./components/ScoreScale";
 import HowItWorks from "./components/HowItWorks";
 import About from "./components/About";
 import { predictImage, croppedImage, fetchHealth } from "./api";
 import "./App.css";
 
+// The two stable examples are ones the deployed probe scores well clear of the
+// flag threshold. The previous pair sat on or over it, so a card tagged "stable"
+// came back Borderline or Potentially Unstable. Re-check these after a refit.
 const EXAMPLES = [
-  { label: "Natural rock", tone: "stable", path: "/examples/stable_cliff_001.jpg" },
-  { label: "Engineered", tone: "stable", path: "/examples/stable_engineered_001.jpg" },
+  { label: "Natural rock", tone: "stable", path: "/examples/stable_cliff_003.jpg" },
+  { label: "Engineered", tone: "stable", path: "/examples/stable_slope_001.jpg" },
   { label: "Crack", tone: "unstable", path: "/examples/unstable_crack_001.jpg" },
   { label: "Scarp", tone: "unstable", path: "/examples/unstable_scarp_007.jpg" },
 ];
@@ -73,8 +76,13 @@ export default function App() {
   const [limits, setLimits] = useState(DEFAULT_LIMITS);
   // Several photos at once: [{ id, file, url, status, result, message }], where
   // status is pending | working | done | refused | error. Empty in the ordinary
-  // one-photo flow, which is unchanged.
+  // one-photo flow.
   const [batch, setBatch] = useState([]);
+  // Analysis starts as soon as a photo is chosen, so a second photo can be chosen
+  // while the first is still in flight. Each run takes a number; a response whose
+  // number is no longer current is dropped rather than shown under the wrong photo.
+  const runRef = useRef(0);
+  const resultsRef = useRef(null);
   const [activeId, setActiveId] = useState(null);
   // The batch loop outlives the render it started in, so it reads the selected
   // row through a ref to know whether a finished photo is the one on screen.
@@ -161,6 +169,14 @@ export default function App() {
     };
   }, [previewUrl, croppedUrl]);
 
+  // On a phone the result sits below the photo and can land off screen. "nearest"
+  // makes this a no-op wherever it is already visible, which is every desktop case.
+  useEffect(() => {
+    if (result || error) {
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [result, error]);
+
   // Validate before uploading. The backend rejects these too, but doing it here
   // turns a round trip and a status code into an instant, specific message.
   function validate(candidate) {
@@ -194,14 +210,18 @@ export default function App() {
     setError(shownError);
   }
 
+  // Returns whether an analysis was started, so a caller holding its own loading
+  // state knows whether that state has been taken over.
   function handleFileSelected(selectedFile) {
     const problem = validate(selectedFile);
     if (problem) {
       setError(problem);
-      return;
+      return false;
     }
     replaceBatch([]);
     show(selectedFile);
+    analyze(selectedFile);
+    return true;
   }
 
   function handleFilesSelected(files) {
@@ -222,6 +242,7 @@ export default function App() {
     });
     replaceBatch(items);
     showItem(items[0]);
+    analyzeBatch(items);
   }
 
   function showItem(item) {
@@ -239,6 +260,9 @@ export default function App() {
     setResult(null);
     releaseDerived();
     setError(null);
+    // Abandon whatever is in flight; its response no longer has a photo to belong to.
+    runRef.current += 1;
+    setLoading(null);
   }
 
   async function handleExampleClick(path) {
@@ -246,18 +270,20 @@ export default function App() {
     // silently and the click appeared to do nothing at all.
     setLoading("example");
     setError(null);
+    let example;
     try {
       const res = await fetch(path);
       if (!res.ok) throw new Error(`Couldn't load that example (${res.status}).`);
       const blob = await res.blob();
-      handleFileSelected(
-        new File([blob], path.split("/").pop(), { type: blob.type || "image/jpeg" })
-      );
+      example = new File([blob], path.split("/").pop(), { type: blob.type || "image/jpeg" });
     } catch (err) {
       setError(err.message);
-    } finally {
       setLoading(null);
+      return;
     }
+    // From here the analysis owns the loading state; clearing it in a `finally`
+    // would switch the spinner off while the request is still running.
+    if (!handleFileSelected(example)) setLoading(null);
   }
 
   async function handleShowCropped() {
@@ -280,18 +306,21 @@ export default function App() {
   // One photo at a time, in order. The backend holds a single model and rate
   // limits per client, so firing them all at once would only queue behind each
   // other and risk a 429 halfway through.
-  async function analyzeBatch() {
+  async function analyzeBatch(items) {
+    const run = ++runRef.current;
     setLoading("analyze");
     setError(null);
     const update = (id, patch) => {
-      setBatch((items) => items.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+      if (runRef.current !== run) return;
+      setBatch((rows) => rows.map((it) => (it.id === id ? { ...it, ...patch } : it)));
       if (activeIdRef.current === id && patch.status !== "working") {
         setResult(patch.result ?? null);
         setError(patch.message ?? null);
       }
     };
     try {
-      for (const item of batch) {
+      for (const item of items) {
+        if (runRef.current !== run) return;
         if (item.status !== "pending") continue;
         update(item.id, { status: "working" });
         try {
@@ -300,7 +329,7 @@ export default function App() {
           if (err.status === 429) {
             // Leave it pending so Analyze picks up from here once the limit lifts.
             update(item.id, { status: "pending" });
-            setError(err.message);
+            if (runRef.current === run) setError(err.message);
             break;
           }
           update(item.id, {
@@ -310,7 +339,21 @@ export default function App() {
         }
       }
     } finally {
-      setLoading(null);
+      if (runRef.current === run) setLoading(null);
+    }
+  }
+
+  async function analyze(target) {
+    const run = ++runRef.current;
+    setLoading("analyze");
+    setError(null);
+    try {
+      const fresh = await predictImage(target);
+      if (runRef.current === run) setResult(fresh);
+    } catch (err) {
+      if (runRef.current === run) setError(err.message);
+    } finally {
+      if (runRef.current === run) setLoading(null);
     }
   }
 
@@ -340,25 +383,15 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
-  async function handleAnalyze() {
+  // Analysis runs on its own when a photo is chosen. The button is for running it
+  // again, and for resuming a batch that stopped at the rate limit.
+  function handleAnalyze() {
     if (!file) return;
-    if (batch.length > 0) {
-      await analyzeBatch();
-      return;
-    }
-    setLoading("analyze");
-    setError(null);
-    try {
-      setResult(await predictImage(file));
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(null);
-    }
+    if (batch.length > 0) analyzeBatch(batch);
+    else analyze(file);
   }
 
-
-  const { flag, high_confidence: high } = limits.thresholds;
+  const { flag } = limits.thresholds;
   const pending = batch.filter((item) => item.status === "pending").length;
   const finished = batch.filter((item) => item.status !== "pending" && item.status !== "working");
 
@@ -401,14 +434,15 @@ export default function App() {
 
       {view === "analyze" && (
         <>
-          <p className="looks-for">
-            Looks for signs such as cracks · scarps · debris · disturbed soil · undercutting · rockfall
+          {/* One line, so the upload box is on the first screen of a phone. The full
+              statement of what this can and cannot tell you is on the About page. */}
+          <p className="intro">
+            Checks a slope photo for visible signs of instability: cracks, scarps, debris,
+            undercutting. A research prototype, <strong>not</strong> a safety assessment.{" "}
+            <button className="link-button" onClick={() => setView("about")}>
+              Limitations
+            </button>
           </p>
-          <blockquote>
-            Identifies visible surface indicators of potential instability. It does{" "}
-            <strong>not</strong> predict landslides or assess subsurface conditions. Research
-            prototype, not a safety determination — consult a qualified geotechnical professional.
-          </blockquote>
 
           {warm === false && (
             <p className="warming" role="status">
@@ -421,36 +455,35 @@ export default function App() {
             <section className="upload-section">
               <ImageUpload onFilesSelected={handleFilesSelected} previewUrl={previewUrl} />
 
-              <div className="button-row">
-                <button
-                  onClick={handleAnalyze}
-                  disabled={!file || loading || (batch.length > 0 && pending === 0)}
-                  className="btn-primary"
-                >
-                  {loading === "analyze" && <Spinner />}
-                  {loading === "analyze"
-                    ? "Working…"
-                    : batch.length > 0
-                      ? pending > 0
-                        ? `Analyze all (${pending})`
-                        : "All done"
-                      : "Analyze"}
-                </button>
-                <button
-                  onClick={handleShowCropped}
-                  disabled={!file || loading}
-                  className="btn-secondary"
-                  title="See the image after sky and water are removed"
-                >
-                  {loading === "cropped" && <Spinner />}
-                  {loading === "cropped" ? "Working…" : "What the model sees"}
-                </button>
-                {file && (
-                  <button onClick={handleClear} disabled={loading} className="btn-ghost">
+              {file && (
+                <div className="button-row">
+                  {/* Nothing left to run once every photo in a batch is done. */}
+                  {(batch.length === 0 || pending > 0 || loading === "analyze") && (
+                    <button onClick={handleAnalyze} disabled={!!loading} className="btn-primary">
+                      {loading === "analyze" && <Spinner />}
+                      {loading === "analyze"
+                        ? "Analyzing…"
+                        : batch.length > 0
+                          ? `Analyze remaining (${pending})`
+                          : "Re-run"}
+                    </button>
+                  )}
+                  {result && (
+                    <button
+                      onClick={handleShowCropped}
+                      disabled={!!loading}
+                      className="btn-secondary"
+                      title="See the image after sky and water are removed"
+                    >
+                      {loading === "cropped" && <Spinner />}
+                      {loading === "cropped" ? "Working…" : "Show crop"}
+                    </button>
+                  )}
+                  <button onClick={handleClear} className="btn-ghost">
                     Clear
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               {batch.length > 0 && (
                 <div className="batch">
@@ -476,7 +509,11 @@ export default function App() {
                             aria-current={item.id === activeId ? "true" : undefined}
                             onClick={() => showItem(item)}
                           >
-                            <img src={item.url} alt="" />
+                            {item.file.type.startsWith("image/") ? (
+                              <img src={item.url} alt="" />
+                            ) : (
+                              <span className="batch-thumb-empty" aria-hidden="true" />
+                            )}
                             <span className="batch-name">{item.file.name}</span>
                             <span className={`batch-status batch-status--${status.tone}`}>
                               {status.text}
@@ -488,47 +525,49 @@ export default function App() {
                   </ul>
                 </div>
               )}
-
-              <div className="examples">
-                <span className="examples-label">Try an example</span>
-                <div className="examples-grid">
-                  {EXAMPLES.map((ex) => (
-                    <button
-                      key={ex.path}
-                      className="example-card"
-                      onClick={() => handleExampleClick(ex.path)}
-                      disabled={!!loading}
-                      title={ex.label}
-                    >
-                      <img src={ex.path} alt={ex.label} />
-                      <span className={`example-tag example-tag--${ex.tone}`}>{ex.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
             </section>
 
-            <section className="results-section" aria-live="polite" aria-busy={!!loading}>
+            <section
+              className="results-section"
+              ref={resultsRef}
+              aria-live="polite"
+              aria-busy={!!loading}
+            >
               {error && <p className="error">{error}</p>}
               {!result && !croppedUrl && !error && (
-                <div className="placeholder">
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none"
-                       stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                    <path d="M3 17l5-6 4 4 3-3 6 5" strokeLinecap="round" strokeLinejoin="round" />
-                    <circle cx="8.5" cy="7.5" r="1.6" />
-                  </svg>
-                  <p>Results will appear here.</p>
-                  <span>Choose a photo, then press Analyze.</span>
+                <div
+                  className={`placeholder${loading === "analyze" ? "" : " placeholder--idle"}`}
+                  role={loading === "analyze" ? "status" : undefined}
+                >
+                  {loading === "analyze" ? (
+                    <>
+                      <span className="spinner spinner--large" aria-hidden="true" />
+                      <p>Analyzing…</p>
+                      <span>Cropping sky and water, then scoring the slope.</span>
+                    </>
+                  ) : (
+                    <>
+                      <svg width="34" height="34" viewBox="0 0 24 24" fill="none"
+                           stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+                        <path d="M3 17l5-6 4 4 3-3 6 5" strokeLinecap="round" strokeLinejoin="round" />
+                        <circle cx="8.5" cy="7.5" r="1.6" />
+                      </svg>
+                      <p>The result appears here.</p>
+                      <span>Choose a photo and it is analyzed straight away.</span>
+                    </>
+                  )}
                 </div>
               )}
               {result && (
                 <>
-                  <ConfidenceBars
-                    scores={result.scores}
-                    threshold={result.unstable_threshold}
-                  />
+                  {/* The assessment is the answer; the scale is the evidence for it. */}
                   <AssessmentCard
                     assessment={result.assessment}
+                    pUnstable={result.scores?.unstable}
+                    threshold={result.unstable_threshold}
+                    highConfidence={result.unstable_high_confidence}
+                  />
+                  <ScoreScale
                     pUnstable={result.scores?.unstable}
                     threshold={result.unstable_threshold}
                     highConfidence={result.unstable_high_confidence}
@@ -554,23 +593,27 @@ export default function App() {
                 </div>
               )}
             </section>
-          </main>
 
-          <footer>
-            <p>
-              The Assessment is the actual call: it flags at {pct(flag)}% P(unstable), not 50%,
-              because missing an unstable slope costs more than a false alarm. It can disagree with
-              the highest confidence bar — that's intentional.
-            </p>
-            <ul>
-              <li>P(unstable) ≥ {pct(high)}% → Potentially Unstable</li>
-              <li>
-                {pct(flag)}% ≤ P(unstable) &lt; {pct(high)}% → Potentially Unstable (borderline) —
-                inspect further
-              </li>
-              <li>P(unstable) &lt; {pct(flag)}% → Stable</li>
-            </ul>
-          </footer>
+            {/* After the result in source order, so on a one-column phone layout the
+                result is directly under the photo instead of below the gallery. */}
+            <section className="examples">
+              <span className="examples-label">Or try an example</span>
+              <div className="examples-grid">
+                {EXAMPLES.map((ex) => (
+                  <button
+                    key={ex.path}
+                    className="example-card"
+                    onClick={() => handleExampleClick(ex.path)}
+                    disabled={!!loading}
+                    title={ex.label}
+                  >
+                    <img src={ex.path} alt={ex.label} />
+                    <span className={`example-tag example-tag--${ex.tone}`}>{ex.label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </main>
         </>
       )}
 

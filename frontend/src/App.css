@@ -127,33 +127,50 @@ header h1 {
   transform: scale(0.97);
 }
 
-.looks-for {
+.intro {
   color: var(--text-muted);
   font-size: 0.92rem;
+  line-height: 1.55;
+  margin: 0;
 }
 
-blockquote {
-  border-left: 3px solid var(--accent);
-  margin: 1.1rem 0 0;
-  padding: 0.75rem 1.1rem;
-  background: var(--accent-bg);
+.intro strong {
   color: var(--text);
-  font-size: 0.9rem;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  line-height: 1.55;
+}
+
+.link-button {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .main-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.75rem;
-  margin-top: 2.25rem;
+  margin-top: 1.5rem;
   align-items: start;
+}
+
+/* The example gallery runs under both columns rather than inside the upload one. */
+.main-grid > .examples {
+  grid-column: 1 / -1;
 }
 
 @media (max-width: 720px) {
   .main-grid {
     grid-template-columns: 1fr;
+  }
+
+  /* With one column the empty box only pushes the examples further down. */
+  .placeholder--idle {
+    display: none;
   }
 }
 
@@ -268,6 +285,12 @@ blockquote {
   filter: brightness(1.06);
 }
 
+.camera-button {
+  display: flex;
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
 /* Tertiary action — deliberately not flex:1 so it stays narrow next to the
    two primary actions rather than competing with them for width. */
 .btn-ghost {
@@ -359,12 +382,18 @@ blockquote {
   background: var(--accent-bg);
 }
 
-.batch-row img {
+.batch-row img,
+.batch-thumb-empty {
   width: 44px;
   height: 44px;
   flex: 0 0 auto;
   object-fit: cover;
   border-radius: 6px;
+}
+
+/* A file that is not an image has no thumbnail to show. */
+.batch-thumb-empty {
+  background: var(--track-bg);
 }
 
 .batch-name {
@@ -420,8 +449,18 @@ blockquote {
   }
 }
 
+/* On a panel rather than a filled button, so it takes the accent colour. */
+.spinner--large {
+  width: 26px;
+  height: 26px;
+  border-width: 3px;
+  border-color: var(--border);
+  border-top-color: var(--accent);
+  margin-bottom: 0.5rem;
+}
+
 .examples {
-  margin-top: 1.5rem;
+  margin-top: 0.25rem;
 }
 
 .examples-label {
@@ -469,8 +508,7 @@ blockquote {
    widen the page on narrow screens. */
 .app,
 .app p,
-.app li,
-.app blockquote {
+.app li {
   overflow-wrap: break-word;
 }
 
@@ -548,7 +586,7 @@ blockquote {
   font-size: 0.82rem;
 }
 
-.confidence-bars,
+.score-scale,
 .crop-panel {
   background: var(--bg-panel-2);
   border: 1px solid var(--border);
@@ -557,7 +595,7 @@ blockquote {
   box-shadow: var(--shadow-sm);
 }
 
-.confidence-bars h3,
+.score-scale h3,
 .assessment-card h3,
 .crop-panel h3 {
   font-size: 0.85rem;
@@ -568,60 +606,77 @@ blockquote {
   color: var(--text-muted);
 }
 
-.confidence-row {
-  margin-bottom: 0.7rem;
-}
-
-.confidence-row:last-child {
-  margin-bottom: 0;
-}
-
-.confidence-label {
+.score-head {
   display: flex;
   justify-content: space-between;
-  font-size: 0.88rem;
-  font-weight: 500;
-  margin-bottom: 0.3rem;
+  align-items: baseline;
+}
+
+.score-value {
+  font-size: 1.15rem;
+  font-weight: 700;
   color: var(--text);
-  text-transform: capitalize;
+  font-variant-numeric: tabular-nums;
 }
 
-.confidence-track {
-  background: var(--track-bg);
-  border-radius: 999px;
-  height: 10px;
-  overflow: hidden;
+/* Three zones whose widths are the two thresholds, so the scale cannot disagree
+   with the assessment card about where a band starts. */
+.score-track {
   position: relative;
+  display: flex;
+  gap: 2px;
+  height: 12px;
 }
 
-.confidence-threshold {
+.score-zone {
+  height: 100%;
+  opacity: 0.85;
+}
+
+.score-zone--stable {
+  background: var(--stable);
+  border-radius: 999px 0 0 999px;
+}
+
+.score-zone--borderline {
+  background: var(--borderline);
+}
+
+.score-zone--unstable {
+  background: var(--unstable);
+  border-radius: 0 999px 999px 0;
+}
+
+.score-marker {
   position: absolute;
-  top: -2px;
-  bottom: -2px;
-  width: 2px;
-  border-radius: 1px;
+  top: -5px;
+  bottom: -5px;
+  width: 4px;
+  transform: translateX(-50%);
+  border-radius: 2px;
   background: var(--text);
-  opacity: 0.65;
+  box-shadow: 0 0 0 2px var(--bg-panel-2);
+  transition: left 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.confidence-note {
+.score-labels {
+  display: flex;
+  gap: 2px;
+  margin-top: 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.score-labels span {
+  text-align: center;
+}
+
+.score-note {
   font-size: 0.75rem;
   color: var(--text-muted);
-  margin: 0.6rem 0 0;
-}
-
-.confidence-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.confidence-fill--stable {
-  background: linear-gradient(90deg, var(--stable), #3fbf7a);
-}
-
-.confidence-fill--unstable {
-  background: linear-gradient(90deg, var(--unstable), #e2564a);
+  margin: 0.7rem 0 0;
+  line-height: 1.5;
 }
 
 .assessment-card {
@@ -686,24 +741,6 @@ blockquote {
   border-radius: var(--radius-sm);
   padding: 0.75rem 1rem;
   margin: 0;
-}
-
-footer {
-  margin-top: 3.5rem;
-  border-top: 1px solid var(--border);
-  padding-top: 1.4rem;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  line-height: 1.55;
-}
-
-footer ul {
-  margin-top: 0.6rem;
-  padding-left: 1.25rem;
-}
-
-footer li {
-  margin-bottom: 0.2rem;
 }
 
 /* ===== Tab navigation ===== */
@@ -921,7 +958,7 @@ footer li {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  margin: 0 0 1.1rem;
+  margin: 1rem 0 0;
   padding: 0.7rem 0.95rem;
   font-size: 0.86rem;
   line-height: 1.45;
@@ -930,4 +967,10 @@ footer li {
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-sm);
+}
+
+.warming .spinner {
+  flex-shrink: 0;
+  border-color: var(--border);
+  border-top-color: var(--accent);
 }
