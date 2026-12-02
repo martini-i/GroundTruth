@@ -5,15 +5,10 @@ stable_cliff_004.jpg,train,stable,bedrock,high,field,,"sandstone canyon roadside
 stable_cliff_005.jpg,train,stable,bedrock,high,field,,"tafoni/honeycomb weathering - natural erosion pattern, not an instability indicator"
 stable_rock_003.jpg,train,stable,bedrock,medium,field,,roadside granite boulders; motion blur from moving vehicle
 stable_slope_002.jpg,train,stable,engineered,high,field,,grass highway embankment with guardrail
-stable_slope_003.png,train,stable,vegetation,medium,unknown,,"panoramic stitch artifact, looks like a Street View screenshot - verify source/license before any publication"
 stable_slope_005.png,train,stable,engineered,high,field,,"grass embankment above parking lot; parked cars visible in foreground lot, not on the slope itself"
 stable_slope_006.jpg,train,stable,vegetation,high,field,,dirt roadside slope with young vegetation regrowth
 stable_slope_007.png,train,stable,engineered,high,field,,"erosion-control matting / hydroseed blanket, clearly engineered"
 stable_slope_008.png,train,stable,engineered,high,field,,grassy urban slope near a building
-stable_slope_009.png,train,stable,vegetation,medium,unknown,,looks like a Street View screenshot - verify source/license before any publication
-stable_slope_010.png,train,stable,vegetation,medium,unknown,,looks like a Street View screenshot - verify source/license before any publication
-stable_slope_011.png,train,stable,vegetation,medium,unknown,,looks like a Street View screenshot - verify source/license before any publication
-stable_slope_012.png,train,stable,vegetation,medium,unknown,,looks like a Street View screenshot - verify source/license before any publication
 stable_slope_013.png,train,stable,bedrock,high,field,,fractured roadcut with yucca; no movement evidence
 stable_slope_015.png,train,stable,bedrock,high,field,,weathered fractured bedrock roadcut
 stable_slope_014.png,train,stable,vegetation,high,field,,"yucca/dry chaparral hillside, natural"
@@ -26,12 +21,10 @@ stable_engineered_002.jpg,train,stable,engineered,high,commons_cc0,commons_ripra
 stable_engineered_003.jpg,train,stable,engineered,high,commons_ccbysa,commons_geograph8090095,"Wikimedia Commons, CC BY-SA 2.0, geograph 8090095, gabion retaining wall"
 stable_engineered_004.jpg,train,stable,engineered,high,commons_ccbysa,commons_geograph7571148,"Wikimedia Commons, CC BY-SA 2.0, geograph 7571148, gabion retaining wall"
 stable_engineered_005.jpg,train,stable,engineered,medium,commons_ccbysa,commons_a66,"Wikimedia Commons, CC BY-SA 2.0, gabion wall on A66; parked cars visible far in background on the road, not on the slope - review against no-vehicles preference"
-unstable_cliff_001.png,train,unstable,erosion,high,unknown,,vertical erosion channels across roadcut; Google watermark visible in frame - verify source/license before any publication
 unstable_cliff_002.png,train,unstable,scarp,medium,field,,"small slump/scarp with exposed soil, moderate scale"
 unstable_cliff_003.png,train,unstable,erosion,high,field,,disturbed/eroded soil roadcut; traffic cones present
 unstable_cliff_004.png,train,unstable,debris,high,field,,debris/rockfall pile at base of failed slope
 stable_rock_010.png,train,stable,bedrock,high,field,roadcut_socal_1,"reclassified from unstable_cliff_005 per user review; consolidated fractured rock roadcut, no fresh scarp/debris/crack evidence"
-unstable_cliff_006.png,train,unstable,erosion,high,unknown,roadcut_socal_1,active erosion scar with loose material; Google watermark visible in frame - verify source/license before any publication
 stable_rock_011.png,train,stable,bedrock,high,field,roadcut_socal_1,"reclassified from unstable_cliff_007 per user review; consolidated rock roadcut, diagonal line judged to be a shadow, not a crack"
 unstable_cliff_009.png,train,unstable,erosion,high,field,,undercut erosion bench with succulent groundcover
 unstable_cliff_010.png,train,unstable,erosion,high,field,,parallel erosion rills/gullies cut into soil face
@@ -42,7 +35,7 @@ unstable_cliff_016.png,train,unstable,debris,high,field,roadcut_socal_1,large de
 unstable_cliff_017.png,train,unstable,debris,medium,field,,fractured rock roadcut with rubble pile at base
 unstable_crack_001.jpg,train,unstable,crack,high,field,,textbook parallel tension cracks in turf above houses
 unstable_crack_004.jpeg,train,unstable,crack,high,field,,"large tension/slump crack in residential yard; vehicles visible in background driveway (incidental, not on slope)"
-unstable_crack_005.jpeg,train,unstable,crack,medium,field,,"image is sideways/rotated and dense leaf litter obscures most of the frame, but a rock crack is visible upper-left - kept per user confirmation; consider re-cropping/rotating for clarity"
+unstable_crack_005.jpeg,train,unstable,crack,medium,field,,"dense leaf litter (orientation corrected 2026-12-01; the file had been read upside down) obscures most of the frame, but a rock crack is visible upper-left - kept per user confirmation; consider re-cropping/rotating for clarity"
 unstable_crack_006.jpeg,train,unstable,crack,high,field,,slump/crack in lawn adjacent to residential deck
 unstable_crack_007.jpg,train,unstable,erosion,high,field,,erosion/crack channels in grass highway embankment
 unstable_crack_008.jpg,train,unstable,crack,high,field,,"Arctic coastal permafrost tension crack, person for scale - unusual geographic/climate context vs typical target use case"
@@ -166,7 +159,6 @@ stable_cut_009.jpg,train,stable,engineered,high,commons_ccbysa,commons_pinaculo,
 stable_cut_010.jpg,train,stable,engineered,high,commons_ccbysa,commons_bhutan_chelela,"Wikimedia Commons, CC BY-SA 4.0, Chelela to Paro road views during LGFC - Bhutan 2019 (82).jpg; roadcut, no failure evidence; scored 0.13 unstable pre-add"
 stable_cut_011.jpg,train,stable,engineered,high,commons_ccbysa,commons_kennford,"Wikimedia Commons, CC BY-SA 2.0, Cutting, Kennford - geograph.org.uk - 572479.jpg; roadcut, no failure evidence; scored 0.19 unstable pre-add"
 stable_cut_012.jpg,val,stable,engineered,high,commons_cc0,commons_hawaii_geodil,"Wikimedia Commons, CC0, Hawaii Trip (GeoDIL number - 2577).jpg; roadcut, no failure evidence; scored 0.29 unstable pre-add"
-stable_engineered_014.jpg,train,stable,engineered,high,unknown,ozgeos_shotcrete,"Oz Geos (ozgeos.com.au/service/slope-stability-assessment/), license unknown; shotcrete-faced cut slope; vehicles in frame (deviation from no-vehicles rule, approved by user); scored 0.01 unstable pre-add"
 unstable_engineered_001.jpg,train,unstable,displacement,high,commons_ccbysa,commons_gospel_lane,"Wikimedia Commons, CC BY-SA 2.0, Collapsed retaining wall, Gospel Lane, Leadenham - geograph.org.uk - 7683503.jpg; collapsed masonry retaining wall, rubble spilled onto lane"
 unstable_engineered_002.jpg,train,unstable,displacement,high,commons_ccbysa,commons_macclesfield,"Wikimedia Commons, CC BY-SA 2.0, Collapsed retaining wall, Macclesfield Canal - geograph.org.uk - 751013.jpg; canal retaining wall failure with debris fan down the bank"
 unstable_engineered_003.jpg,train,unstable,displacement,high,commons_cc0,commons_chieti,"Wikimedia Commons, CC0, Failure of retaining wall (Chieti Scalo).jpg; failed retaining wall beside road, barriers across slope"
@@ -208,3 +200,4 @@ unstable_engineered_013.jpg,train,unstable,,medium,commons_ccbysa,commons_bulgin
 unstable_engineered_014.jpg,val,unstable,,medium,commons_ccbysa,commons_bulgingwall_2253910,"Wikimedia Commons, CC BY-SA 2.0, geograph 2253910, don cload, brick retaining wall bowing outward over pavement with displaced courses; wall still standing; stage: precursor; model scored p_unstable 0.25 before this image was added; https://commons.wikimedia.org/wiki/File:Bulging_wall_-_geograph.org.uk_-_2253910.jpg"
 unstable_creep_006.jpg,train,unstable,,medium,commons_cc0,commons_g310stu_sidewalk,"Wikimedia Commons, CC0/PD, G310stu, vegetated cut slope slowly moving over the kerb and pavement edge, subtle; stage: precursor; model scored p_unstable 0.06 before this image was added; https://commons.wikimedia.org/wiki/File:Hillside_moving_over_a_sidewalk.jpg"
 unstable_scarp_023.jpg,train,unstable,,high,field,field_trail_edge_2026,"own field photo: trail edge broken away beneath grass verge, fresh near-vertical soil face with exposed roots and a crack running down it, slumped soil and leaf litter at the toe; path above still in use, owner's shoe at top left (incidental); stage: partial; model scored p_unstable 0.80 before this image was added; label agreed by owner and Claude after seeing model output - include in blind relabel pass"
+unstable_engineered_015.jpg,train,unstable,,high,commons_ccbysa,commons_svr_oldbury,"Wikimedia Commons, CC BY-SA 2.0, geograph 552051, David Stowell, trackbed ballast washed out from under the sleepers beside intact track, runoff still flowing, signal post undermined, Oldbury Viaduct, Severn Valley Railway, storm of 19 June 2007 (same storm as unstable_engineered_010 and _012, different location); stage: partial; https://commons.wikimedia.org/wiki/File:Washout_at_Oldbury_Viaduct_-_geograph.org.uk_-_552051.jpg"

@@ -276,3 +276,38 @@ def test_probe_records_the_config_it_was_fitted_with():
     assert "tta" in probe, "probe does not record its augmentation"
     assert probe["clip_id"] == D.CLIP_ID, "artifact and dataset.py disagree on the backbone"
     assert probe["tta"] == D.CLIP_TTA, "artifact and dataset.py disagree on TTA"
+
+
+class TestOrientation:
+    """
+    Nothing applied EXIF orientation until December 2026. Three training photos
+    were embedded upside down, and a phone's portrait upload reached the model on
+    its side while the user's preview showed it upright. Neither raised.
+    """
+
+    @staticmethod
+    def tagged_jpeg(orientation):
+        # Landscape pixels plus a tag saying "rotate to display": what a phone
+        # writes for a portrait photo (6 = rotate 90 degrees clockwise).
+        import io
+        buf = io.BytesIO()
+        exif = Image.Exif()
+        exif[274] = orientation
+        noisy(40, 20).save(buf, format="JPEG", exif=exif)
+        return buf.getvalue()
+
+    def test_upload_is_rotated_the_way_it_displays(self):
+        import io
+        from types import SimpleNamespace
+        import backend.main as B
+        upload = SimpleNamespace(file=io.BytesIO(self.tagged_jpeg(6)))
+        assert B._load_upload_image(upload).size == (20, 40)
+
+    def test_dataset_files_carry_no_rotation_tag(self):
+        # A tagged file is read upright by viewers but sideways by any loader that
+        # forgets the tag. crop_dataset_sky.py bakes the rotation into the pixels.
+        paths = D.dataset_paths()
+        if not paths:
+            pytest.skip("dataset images not checked out")
+        tagged = [p.name for p in paths if Image.open(p).getexif().get(274, 1) not in (0, 1)]
+        assert not tagged, f"rotation tag present, run crop_dataset_sky.py on: {tagged}"

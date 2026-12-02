@@ -269,6 +269,13 @@ def main():
         reasons.append("--no-cache runs are exploratory")
     if bool(args.tta) != bool(CLIP_TTA):
         reasons.append(f"--tta={bool(args.tta)} does not match the deployed CLIP_TTA={CLIP_TTA}")
+    # The probe's settings are part of the deployed pipeline too. Without these
+    # two checks an isotonic ablation run overwrote the published figures.
+    from probe import PROBE_C, CALIBRATION
+    if args.calibration != CALIBRATION:
+        reasons.append(f"--calibration={args.calibration} does not match the deployed {CALIBRATION}")
+    if args.C != PROBE_C:
+        reasons.append(f"--C={args.C} does not match the deployed PROBE_C={PROBE_C}")
     if deployed_name is None:
         reasons.append(f"no backbone in this script corresponds to deployed {CLIP_ID}")
 

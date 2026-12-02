@@ -94,7 +94,7 @@ util/
 ui/
   AnalyzeScreen.kt   capture, analyse, results
   SettingsScreen.kt  server address and reachability
-  Components.kt      AssessmentCard, ConfidenceBars, Notice
+  Components.kt      AssessmentCard, ScoreScale, Notice
   theme/Theme.kt     Material scheme + the three band colours
 AnalyzeViewModel.kt  state, health polling, error mapping
 ```

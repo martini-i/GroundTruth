@@ -47,10 +47,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # The invariant tests use synthetic masks, so no images are needed.
+          # backend/ is needed by the upload-orientation test.
           # slope_probe.joblib is small and is what the deployed-config test
           # loads; without it that test would silently skip.
           sparse-checkout: |
             *.py
+            backend
             tests
             requirements.lock.txt
             slope_probe.joblib

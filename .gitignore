@@ -49,3 +49,6 @@ groundtruth.db-shm
 # Kept out of the repo for now; remove this line when the write-up is ready
 # to version alongside the code it reports on.
 paper/
+
+# Blind re-labelling exports: the key file unblinds the pass, keep it local.
+relabel_*/

@@ -19,7 +19,7 @@ from fastapi import FastAPI, UploadFile, File, HTTPException, Request, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 _warm = {"ready": False}
 
@@ -134,7 +134,10 @@ def _load_upload_image(file: UploadFile) -> Image.Image:
         )
     except OSError:
         raise HTTPException(status_code=400, detail="Image file is truncated or corrupt")
-    return image
+    # Phones store a portrait photo as landscape pixels plus an EXIF orientation
+    # tag. Without applying it the model saw such photos on their side, while the
+    # user's preview showed them upright.
+    return ImageOps.exif_transpose(image)
 
 
 @app.get("/health")

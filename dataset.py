@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 
 CLASS_NAMES = ["stable", "unstable"]
 DATASET_DIR = Path("slope_dataset")
@@ -124,7 +124,9 @@ def clip_features(paths, use_cache: bool = True, progress_every: int = 40) -> np
     feats = []
     with torch.no_grad():
         for i, p in enumerate(paths, 1):
-            img = Image.open(p).convert("RGB")
+            # Same orientation handling as the backend's upload path, so a photo
+            # carrying an EXIF rotation is embedded the way it displays.
+            img = ImageOps.exif_transpose(Image.open(p)).convert("RGB")
             f = embed(img)
             if CLIP_TTA:
                 f = (f + embed(img.transpose(Image.FLIP_LEFT_RIGHT))) / 2

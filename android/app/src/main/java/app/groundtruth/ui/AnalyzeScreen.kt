@@ -133,8 +133,9 @@ fun AnalyzeScreen(vm: AnalyzeViewModel, onOpenSettings: () -> Unit) {
             }
 
             state.prediction?.let { prediction ->
-                ConfidenceBars(prediction)
+                // The assessment is the answer; the scale is the evidence for it.
                 AssessmentCard(prediction)
+                ScoreScale(prediction)
 
                 if (prediction.skyCropped > 0.0) {
                     Text(

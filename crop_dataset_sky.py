@@ -26,7 +26,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from model_utils import crop_sky
 
@@ -40,7 +40,11 @@ def all_dataset_images() -> list[Path]:
 
 def crop_one(path: Path, dry_run: bool = False) -> tuple[bool, str]:
     """Crop one image in place. Returns (changed, human-readable summary)."""
-    img = Image.open(path).convert("RGB")
+    # Apply any EXIF rotation before cropping. The saved file then carries the
+    # rotation in its pixels, so no later reader can see the photo sideways.
+    raw = Image.open(path)
+    rotated = raw.getexif().get(274, 1) not in (0, 1)
+    img = ImageOps.exif_transpose(raw).convert("RGB")
     out = crop_sky(img)
 
     # Compare BOTH dimensions. The original version of this script only checked
@@ -48,7 +52,11 @@ def crop_one(path: Path, dry_run: bool = False) -> tuple[bool, str]:
     # takes a 2D content bounding box and trims the sides too, so a height-only
     # test silently discards every width-only crop it computes.
     if (out.width, out.height) == (img.width, img.height):
-        return False, f"unchanged  {img.width}x{img.height}"
+        if not rotated:
+            return False, f"unchanged  {img.width}x{img.height}"
+        if not dry_run:
+            img.save(path)
+        return True, f"rotated    {img.width}x{img.height} (EXIF orientation applied)"
 
     kept = (out.width * out.height) / max(img.width * img.height, 1)
     summary = (f"cropped    {img.width}x{img.height} -> {out.width}x{out.height} "

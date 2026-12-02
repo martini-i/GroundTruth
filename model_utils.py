@@ -78,7 +78,7 @@ PERSON_MAX_FRACTION = 0.40     # dataset max 0.125
 TERRAIN_MIN_FRACTION = 0.02    # dataset min 0.037 — bare engineered faces run low
 VISIBLE_MIN_FRACTION = 0.10    # dataset min 0.56
 MIN_EDGE_PIXELS = 64           # dataset min short edge 210
-MAX_ASPECT_RATIO = 5.0         # dataset max 4.08 (stable_slope_003, a wide pan)
+MAX_ASPECT_RATIO = 5.0         # dataset max 3.55 (unstable_rockfall_001)
 MIN_MEAN_LUMINANCE = 18.0      # dataset min 65.3
 MIN_LUMINANCE_STD = 10.0       # dataset min 24.8
 

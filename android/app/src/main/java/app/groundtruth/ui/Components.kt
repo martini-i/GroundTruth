@@ -6,9 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.groundtruth.data.Band
 import app.groundtruth.data.Prediction
@@ -71,38 +73,72 @@ fun AssessmentCard(prediction: Prediction, modifier: Modifier = Modifier) {
 }
 
 /**
- * Class probabilities with the flag threshold marked on the unstable bar.
- *
- * The marker is the point: the call flips at 0.35, not at whichever class scores
- * highest, so the assessment can legitimately disagree with the taller bar.
- * Without the marker that looks like a bug.
+ * One scale instead of a bar per class, matching the web app. P(stable) is only
+ * 1 - P(unstable), so a second bar carried no information, while the two cutoffs
+ * that decide the assessment were hidden. Here the zones are the cutoffs and the
+ * marker is this photo's score.
  */
 @Composable
-fun ConfidenceBars(prediction: Prediction, modifier: Modifier = Modifier) {
+fun ScoreScale(prediction: Prediction, modifier: Modifier = Modifier) {
     val palette = bands
+    val flag = prediction.threshold.toFloat()
+    val high = prediction.highConfidence.toFloat()
+    val score = prediction.pUnstable.coerceIn(0.0, 1.0).toFloat()
 
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                "INSTABILITY SCORE",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "${(score * 100).roundToInt()}%",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+
+        Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
+            Row(
+                Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Box(Modifier.weight(flag).fillMaxHeight().background(palette.stable))
+                Box(Modifier.weight(high - flag).fillMaxHeight().background(palette.borderline))
+                Box(Modifier.weight(1f - high).fillMaxHeight().background(palette.unstable))
+            }
+            // A spacer of proportional width positions the marker without measuring.
+            Row(Modifier.fillMaxWidth()) {
+                if (score > 0f) Box(Modifier.weight(score))
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.onSurface),
+                )
+                if (score < 1f) Box(Modifier.weight(1f - score))
+            }
+        }
+
+        Row(Modifier.fillMaxWidth()) {
+            ScaleLabel("Stable", flag)
+            ScaleLabel("Borderline", high - flag)
+            ScaleLabel("Unstable", 1f - high)
+        }
+
         Text(
-            "MODEL CONFIDENCE",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        ConfidenceRow(
-            label = "Unstable",
-            value = prediction.pUnstable,
-            color = palette.unstable,
-            thresholdAt = prediction.threshold,
-        )
-        ConfidenceRow(
-            label = "Stable",
-            value = prediction.pStable,
-            color = palette.stable,
-            thresholdAt = null,
-        )
-
-        Text(
-            "Marker = ${(prediction.threshold * 100).roundToInt()}% flag threshold",
+            "Flagged from ${(flag * 100).roundToInt()}%, not 50%: missing an unstable " +
+                "slope costs more than a false alarm.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -110,54 +146,14 @@ fun ConfidenceBars(prediction: Prediction, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ConfidenceRow(
-    label: String,
-    value: Double,
-    color: Color,
-    thresholdAt: Double?,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "${"%.1f".format(value * 100)}%",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(value.coerceIn(0.0, 1.0).toFloat())
-                    .height(10.dp)
-                    .background(color),
-            )
-            if (thresholdAt != null) {
-                // BoxWithConstraints would be needed for an exact pixel offset;
-                // fillMaxWidth on a spacer positions the marker proportionally
-                // without measuring.
-                Row(Modifier.fillMaxWidth()) {
-                    Box(Modifier.fillMaxWidth(thresholdAt.toFloat()))
-                    Box(
-                        Modifier
-                            .width(2.dp)
-                            .height(10.dp)
-                            .background(MaterialTheme.colorScheme.onSurface),
-                    )
-                }
-            }
-        }
-    }
+private fun RowScope.ScaleLabel(text: String, weight: Float) {
+    Text(
+        text,
+        modifier = Modifier.weight(weight),
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Non-fatal notice with an accent rail — warming, unreachable server, errors. */

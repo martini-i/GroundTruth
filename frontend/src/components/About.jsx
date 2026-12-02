@@ -16,6 +16,18 @@ const LIMITS = [
     body:
       "Cross-validation folds vary around the mean, so the spread is quoted alongside it.",
   },
+  {
+    title: "Early warning signs are the weak spot",
+    body:
+      "Fresh cracks, soil creep and bulging walls are caught less often than slopes that have " +
+      "already failed, and they are the rarest photographs in the training data.",
+  },
+  {
+    title: "Not yet tested in the field",
+    body:
+      "Every figure on this page comes from curated photographs. Performance on photos taken by " +
+      "other people, with other phones and in other light, has not been measured yet.",
+  },
 ];
 
 export default function About() {

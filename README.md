@@ -57,13 +57,15 @@ written here. Look them up instead:
 | what are the decision thresholds | `model_utils.py`, returned by every `POST /predict` |
 | what does a script do, and what flags | `python <script>.py --help` |
 | which images does it get wrong | `python audit_errors.py` |
+| how it does on new field photos | `python field_eval.py` (protocol in its `--help`) |
+| do two people agree on the labels | `python blind_relabel.py` |
 
 `python frozen_features.py` regenerates `metrics.json`. `python train_probe.py`
 refits the deployed model.
 
 ---
 
-## The three invariants
+## The four invariants
 
 Breaking any of these gives wrong numbers without an error.
 
@@ -77,7 +79,12 @@ new images through `crop_dataset_sky.py` before training.
 file's size and modification time, not the file count. Otherwise a stale cache can
 silently line up old features with new labels.
 
-`python verify_dataset.py` and `python -m pytest` check all three, and both run in
+**4. Orientation.** Phone photos store portrait shots as landscape pixels plus an
+EXIF rotation tag. Every loader applies the tag (`ImageOps.exif_transpose`), and
+`crop_dataset_sky.py` bakes it into the pixels of dataset files. Until December
+2026 nothing did, and three training images were read upside down.
+
+`python verify_dataset.py` and `python -m pytest` check all four, and both run in
 CI on every push.
 
 ---
@@ -88,20 +95,29 @@ CI on every push.
   underground.
 - **Bare rock gets over-flagged.** Riprap, gabions, rock cuts and bedded cliffs are
   often marked unstable because rough rock texture looks like debris.
-- **Scene shortcut.** The model tells engineered cuts from natural slopes more
-  reliably than it tells failing ground from intact ground.
+- **Scene shortcut.** Engineered slopes are mostly stable in this dataset, so scene
+  type alone predicts most labels. `python experiments.py shortcut` checks the
+  cells where scene type and label disagree; accuracy holds there, but the
+  failing-engineered cell is still small.
+- **Early warning signs are the weak spot.** Recall on cracks, creep and bulging
+  walls is lower than on slopes that have already failed, and they are the
+  smallest group in the dataset.
 - **Indicator labels aren't blind.** Indicator categories were named after the
   stable/unstable label was set. New rows leave `primary_indicator` blank until it
   can be assigned without seeing the label.
-- **Licensing gaps.** Some images have no recorded licence, so the dataset can't be
-  released yet.
+- **Six images have no recorded origin.** They stay for training and to reproduce
+  the results, but can't be redistributed; see `DATA_LICENSE.md`.
+- **No field test yet.** Every number comes from cross-validation on curated
+  photos. `field_eval.py` scores the field protocol once the photos exist.
 
 ---
 
 ## Acknowledgements
 
-Dataset images are drawn from field photography and Wikimedia Commons (CC BY-SA and
-compatible licences), recorded per image in the `source` column of `labels.csv`.
+Dataset images are drawn from the author's field photography and Wikimedia Commons,
+each under its own licence, recorded per image in `labels.csv`. See
+[`DATA_LICENSE.md`](DATA_LICENSE.md). The code is under the MIT License
+([`LICENSE`](LICENSE)).
 
 Pretrained models: [CLIP](https://github.com/openai/CLIP) (OpenAI) and
 [SegFormer](https://huggingface.co/nvidia/segformer-b0-finetuned-ade-512-512)
